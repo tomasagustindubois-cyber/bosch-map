@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Bosch Car Service Buenos Aires - Mapa</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"/>
+
+  <style>
+    html, body { height: 100%; margin: 0; }
+    #app { height: 100%; display: flex; flex-direction: column; }
+    header {
+      padding: 10px 14px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      border-bottom: 1px solid #e6e6e6;
+      background: #fff;
+      display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:center;
+    }
+    header .title { font-weight: 900; }
+    header .meta { font-size: 13px; color:#555; max-width: 980px; }
+    header .btns { display:flex; gap:8px; flex-wrap:wrap; }
+    button {
+      font: 700 12px/1 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid #ddd;
+      background: #fafafa;
+      cursor: pointer;
+    }
+    button:hover { background: #f1f1f1; }
+    #map { flex: 1; }
+    .panel {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      font-size: 12px;
+      background: rgba(255,255,255,0.95);
+      padding: 10px 10px;
+      border-radius: 12px;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.12);
+      line-height: 1.45;
+      max-width: 420px;
+      white-space: pre-line;
+    }
+    .muted { color: #666; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <div class="title">Bosch Car Service — Buenos Aires (listado oficial)</div>
+      <div class="meta">
+        Si no ves puntos, suele ser por límites del geocodificador público. Esta versión geocodifica <b>en forma secuencial</b> (1 por segundo) y muestra progreso.
+      </div>
+    </div>
+    <div class="btns">
+      <button id="btnReload">Reintentar geocodificación</button>
+      <button id="btnFit">Ajustar vista</button>
+    </div>
+  </header>
+  <div id="map"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+
+<script>
+  const points = [{"Zona": "CABA", "Nombre": "Taller Tringali", "Direccion": "Bernardo de Irigoyen 1240, Boulogne, Buenos Aires, Argentina"}, {"Zona": "CABA", "Nombre": "Service Jr", "Direccion": "Bernardo de Irigoyen 1336, CABA, Argentina"}, {"Zona": "CABA", "Nombre": "GRUPO BUENOS AIRES S.A.", "Direccion": "Av. Independencia 3033, CABA, Argentina"}, {"Zona": "CABA", "Nombre": "Martín Diego Alejandro", "Direccion": "Av. Belgrano 3677, CABA, Argentina"}, {"Zona": "CABA", "Nombre": "Massi Mariano", "Direccion": "Yapeyu 320, Buenos Aires, Argentina"}, {"Zona": "CABA", "Nombre": "Familia Giro", "Direccion": "Ugarteche 3282, CABA, Argentina"}, {"Zona": "CABA", "Nombre": "CARLOS JOSÉ FRANZI", "Direccion": "Isabel la Católica 777, CABA, Argentina"}, {"Zona": "CABA", "Nombre": "Grupo BSAS 2", "Direccion": "Estados Unidos 4151, CABA, Argentina"}, {"Zona": "CABA", "Nombre": "SERVIBOM", "Direccion": "Cachi 453, CABA, Argentina"}, {"Zona": "CABA", "Nombre": "ALFA SYSTEM S.R.L.", "Direccion": "Avenida Córdoba 5833, CABA, Argentina"}, {"Zona": "CABA", "Nombre": "GCU MOTOR SPORT S.A", "Direccion": "Av. Monroe 3078, CABA, Argentina"}, {"Zona": "CABA", "Nombre": "POGGIO SERVICE", "Direccion": "San Blas 2019, CABA, Argentina"}, {"Zona": "CABA", "Nombre": "TALLER MONROE", "Direccion": "Monroe 1234, CABA, Argentina"}, {"Zona": "CABA", "Nombre": "NIPPON TECH", "Direccion": "Ruiz Huidobro 2339, CABA, Argentina"}, {"Zona": "CABA", "Nombre": "AYSERV", "Direccion": "Joaquín V. González 2065, CABA, Argentina"}, {"Zona": "CABA", "Nombre": "PANNUNZIO HNOS.", "Direccion": "Av Francisco Beiro 2739, CABA, Argentina"}, {"Zona": "CABA", "Nombre": "MECÁNICA GIANNINI", "Direccion": "Av. Crisólogo Larralde 1760, CABA, Argentina"}, {"Zona": "CABA", "Nombre": "ASSIST INJECTION", "Direccion": "Avenida Chorroarín 1440, CABA, Argentina"}, {"Zona": "GBA Oeste", "Nombre": "TALLER SALVADOR", "Direccion": "La Tablada, Buenos Aires, Argentina"}, {"Zona": "GBA Oeste", "Nombre": "TALLER INTEGRAL VICARS", "Direccion": "Av Presidente Perón 3217, Haedo, Buenos Aires, Argentina"}, {"Zona": "GBA Oeste", "Nombre": "MECÁNICA BAUER", "Direccion": "General Alvear 333, Ituzaingó, Buenos Aires, Argentina"}, {"Zona": "GBA Oeste", "Nombre": "FRANCISCO VITA E HIJO", "Direccion": "Ruta 21 6133, Merlo, Buenos Aires, Argentina"}, {"Zona": "GBA Oeste", "Nombre": "CAR MAX", "Direccion": "Av Justo José de Urquiza 4580, Buenos Aires, Argentina"}, {"Zona": "GBA Oeste", "Nombre": "TALLER PATAGONIA", "Direccion": "Av Roca 555, Hurlingham, Buenos Aires, Argentina"}, {"Zona": "GBA Oeste", "Nombre": "TECNO MAS", "Direccion": "Doctor Ramón Carrillo 2523, San Martín, Buenos Aires, Argentina"}, {"Zona": "GBA Norte", "Nombre": "Evolucion Automotriz SRL", "Direccion": "Presidente Santiago Derqui 4955, Munro, Buenos Aires, Argentina"}, {"Zona": "GBA Norte", "Nombre": "NORTE", "Direccion": "Cuyo 3579, Martínez, Buenos Aires, Argentina"}, {"Zona": "GBA Norte", "Nombre": "Global Cars", "Direccion": "Acassuso 1192, Buenos Aires, Argentina"}, {"Zona": "GBA Norte", "Nombre": "PANAMERICANA KM 50", "Direccion": "Colectora Este Panamericana Km 50, Pilar, Buenos Aires, Argentina"}, {"Zona": "GBA Norte", "Nombre": "HANGAR", "Direccion": "Av Sarmiento 777, Pilar, Buenos Aires, Argentina"}];
+
+  const map = L.map('map', { center: [-34.6037, -58.3816], zoom: 10 });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  const groups = {
+    "CABA": L.markerClusterGroup({ showCoverageOnHover:false }),
+    "GBA Norte": L.markerClusterGroup({ showCoverageOnHover:false }),
+    "GBA Oeste": L.markerClusterGroup({ showCoverageOnHover:false }),
+    "GBA Sur": L.markerClusterGroup({ showCoverageOnHover:false }),
+  };
+  Object.values(groups).forEach(g => g.addTo(map));
+  L.control.layers(null, groups, { collapsed: false }).addTo(map);
+
+  const status = L.control({ position: 'bottomleft' });
+  status.onAdd = function() {
+    const div = L.DomUtil.create('div', 'panel');
+    div.innerHTML = `
+      <div style="font-weight:900;margin-bottom:6px;">Progreso</div>
+      <div id="st_line" class="mono muted">Listo.</div>
+      <div style="font-weight:900;margin:10px 0 6px;">Conteo</div>
+      <div id="st_counts" class="mono muted">CABA: 0\nGBA Norte: 0\nGBA Oeste: 0\nGBA Sur: 0\nTotal: 0</div>
+      <div style="font-weight:900;margin:10px 0 6px;">Notas</div>
+      <div class="muted">
+        • Usa geocodificación pública (Nominatim/Photon).\n
+        • Si tu red/bloqueador bloquea requests, no aparecerán puntos.\n
+        • Si falla, apretá “Reintentar geocodificación”.
+      </div>
+    `;
+    return div;
+  };
+  status.addTo(map);
+
+  function setLine(t) {
+    document.getElementById("st_line").textContent = t;
+  }
+
+  function updateCounts() {
+    const c = {
+      "CABA": groups["CABA"].getLayers().length,
+      "GBA Norte": groups["GBA Norte"].getLayers().length,
+      "GBA Oeste": groups["GBA Oeste"].getLayers().length,
+      "GBA Sur": groups["GBA Sur"].getLayers().length,
+    };
+    const total = c["CABA"] + c["GBA Norte"] + c["GBA Oeste"] + c["GBA Sur"];
+    document.getElementById("st_counts").textContent =
+      `CABA: ${c["CABA"]}\nGBA Norte: ${c["GBA Norte"]}\nGBA Oeste: ${c["GBA Oeste"]}\nGBA Sur: ${c["GBA Sur"]}\nTotal: ${total}`;
+  }
+
+  async function geocodeNominatim(q) {
+    const url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" + encodeURIComponent(q);
+    const res = await fetch(url, { headers: { "Accept": "application/json" } });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data || !data.length) return null;
+    return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon) };
+  }
+
+  async function geocodePhoton(q) {
+    const url = "https://photon.komoot.io/api/?limit=1&q=" + encodeURIComponent(q);
+    const res = await fetch(url, { headers: { "Accept": "application/json" } });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data.features || !data.features.length) return null;
+    const f = data.features[0];
+    return { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] };
+  }
+
+  function addMarker(p, lat, lon) {
+    const popup = `
+      <div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;max-width:340px;">
+        <div style="font-weight:900;margin-bottom:4px;">Bosch Car Service — ${p.Nombre}</div>
+        <div class="muted" style="font-size:12px;margin-bottom:10px;">${p.Direccion}</div>
+        <div class="muted" style="font-size:12px;">Zona: <b>${p.Zona}</b></div>
+      </div>
+    `;
+    const m = L.marker([lat, lon]).bindPopup(popup);
+    (groups[p.Zona] || groups["CABA"]).addLayer(m);
+  }
+
+  async function loadAll() {
+    Object.values(groups).forEach(g => g.clearLayers());
+    updateCounts();
+
+    for (let i=0; i<points.length; i++) {
+      const p = points[i];
+      const q = (p.Direccion || "").toLowerCase().includes("argentina") ? p.Direccion : (p.Direccion + ", Argentina");
+
+      setLine(`Geocodificando ${i+1}/${points.length}: ${p.Nombre}`);
+      let r = null;
+
+      try { r = await geocodeNominatim(q); } catch(e) { r = null; }
+      if (!r) { try { r = await geocodePhoton(q); } catch(e) { r = null; } }
+
+      if (r) {
+        addMarker(p, r.lat, r.lon);
+        updateCounts();
+      }
+
+      await new Promise(res => setTimeout(res, 1100));
+    }
+
+    setLine("Listo. Si faltan puntos, apretá “Reintentar geocodificación”.");
+  }
+
+  function fitAll() {
+    const all = Object.values(groups).map(g => g.getLayers()).flat();
+    if (!all.length) return;
+    const fg = L.featureGroup(all);
+    map.fitBounds(fg.getBounds().pad(0.2));
+  }
+
+  document.getElementById("btnReload").addEventListener("click", loadAll);
+  document.getElementById("btnFit").addEventListener("click", fitAll);
+
+  loadAll();
+</script>
+</body>
+</html>
